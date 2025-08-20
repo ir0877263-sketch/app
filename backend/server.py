@@ -303,6 +303,150 @@ async def get_payout_history(current_user: User = Depends(get_current_user)):
     ]
 
 # Payment routes for Stripe integration
+@api_router.post("/payments/recharge/session", response_model=CheckoutSessionResponse)
+async def create_recharge_session(request: Request, recharge_data: RechargeRequest, current_user: User = Depends(get_current_user)):
+    try:
+        api_key = os.environ.get('STRIPE_API_KEY')
+        if not api_key:
+            raise HTTPException(status_code=500, detail="Stripe API key not configured")
+        
+        # Validate amount
+        if recharge_data.amount < 1.0:
+            raise HTTPException(status_code=400, detail="Minimum recharge amount is $1")
+        
+        if recharge_data.amount > 1000.0:
+            raise HTTPException(status_code=400, detail="Maximum recharge amount is $1000")
+        
+        amount = float(recharge_data.amount)
+        
+        # Get origin URL from request
+        origin_url = str(request.base_url).rstrip('/')
+        
+        # Create success and cancel URLs
+        success_url = f"{origin_url}/dashboard?recharge_session_id={{CHECKOUT_SESSION_ID}}"
+        cancel_url = f"{origin_url}/dashboard"
+        
+        # Initialize Stripe checkout
+        host_url = str(request.base_url)
+        webhook_url = f"{host_url}api/webhook/stripe"
+        stripe_checkout = StripeCheckout(api_key=api_key, webhook_url=webhook_url)
+        
+        # Create checkout session for recharge
+        checkout_request = CheckoutSessionRequest(
+            amount=amount,
+            currency="usd",
+            success_url=success_url,
+            cancel_url=cancel_url,
+            metadata={
+                "user_id": current_user.id,
+                "type": "recharge",
+                "email": current_user.email
+            }
+        )
+        
+        session = await stripe_checkout.create_checkout_session(checkout_request)
+        
+        # Create payment transaction record
+        payment_transaction = PaymentTransaction(
+            user_id=current_user.id,
+            amount=amount,
+            currency="usd",
+            session_id=session.session_id,
+            payment_status="pending",
+            transaction_type="recharge",
+            metadata={
+                "user_id": current_user.id,
+                "type": "recharge",
+                "email": current_user.email
+            }
+        )
+        
+        await db.payment_transactions.insert_one(payment_transaction.dict())
+        
+        # Create recharge record
+        recharge = Recharge(
+            user_id=current_user.id,
+            amount=amount,
+            status="pending",
+            stripe_session_id=session.session_id
+        )
+        
+        await db.recharges.insert_one(recharge.dict())
+        
+        return session
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/payments/recharge/status/{session_id}", response_model=CheckoutStatusResponse)
+async def get_recharge_status(session_id: str, current_user: User = Depends(get_current_user)):
+    try:
+        api_key = os.environ.get('STRIPE_API_KEY')
+        if not api_key:
+            raise HTTPException(status_code=500, detail="Stripe API key not configured")
+        
+        # Initialize Stripe checkout
+        stripe_checkout = StripeCheckout(api_key=api_key, webhook_url="")
+        
+        # Get checkout status
+        checkout_status = await stripe_checkout.get_checkout_status(session_id)
+        
+        # Update payment transaction
+        transaction = await db.payment_transactions.find_one({"session_id": session_id})
+        if transaction and transaction["payment_status"] != "paid":
+            # Update transaction status
+            await db.payment_transactions.update_one(
+                {"session_id": session_id},
+                {
+                    "$set": {
+                        "payment_status": checkout_status.payment_status,
+                        "updated_at": datetime.now(timezone.utc)
+                    }
+                }
+            )
+            
+            # If payment is successful and it's a recharge, update user balance
+            if checkout_status.payment_status == "paid" and transaction.get("transaction_type") == "recharge":
+                # Update recharge record
+                await db.recharges.update_one(
+                    {"stripe_session_id": session_id},
+                    {
+                        "$set": {
+                            "status": "completed",
+                            "processed_at": datetime.now(timezone.utc)
+                        }
+                    }
+                )
+                
+                # Add to available balance
+                await db.users.update_one(
+                    {"id": current_user.id},
+                    {"$inc": {"available_balance": transaction["amount"]}}
+                )
+        
+        return checkout_status
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/recharge/history")
+async def get_recharge_history(current_user: User = Depends(get_current_user)):
+    recharges = await db.recharges.find(
+        {"user_id": current_user.id}
+    ).sort("created_at", -1).to_list(length=None)
+    
+    return [
+        {
+            "id": recharge["id"],
+            "amount": recharge["amount"],
+            "status": recharge["status"],
+            "created_at": recharge["created_at"].isoformat(),
+            "processed_at": recharge.get("processed_at").isoformat() if recharge.get("processed_at") else None
+        }
+        for recharge in recharges
+    ]
+
+# Payment routes for Stripe integration
 @api_router.post("/payments/checkout/session", response_model=CheckoutSessionResponse)
 async def create_checkout_session(request: Request, current_user: User = Depends(get_current_user)):
     try:
