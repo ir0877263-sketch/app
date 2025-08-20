@@ -426,47 +426,95 @@ function App() {
             <Tabs value={isLogin ? 'login' : 'register'} className="w-full">
               <TabsList className="grid w-full grid-cols-2 mb-6">
                 <TabsTrigger 
-                  value="login" 
-                  onClick={() => setIsLogin(true)}
+                  value="login"
                   className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white"
                 >
                   Login
                 </TabsTrigger>
                 <TabsTrigger 
-                  value="register" 
-                  onClick={() => setIsLogin(false)}
+                  value="register"
                   className="data-[state=active]:bg-emerald-600 data-[state=active]:text-white"
                 >
                   Sign Up
                 </TabsTrigger>
               </TabsList>
 
-              <form onSubmit={handleAuth} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({...formData, email: e.target.value})}
-                    placeholder="Enter your email"
-                    required
-                  />
-                </div>
+              <TabsContent value="login">
+                <form onSubmit={handleAuth} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({...formData, email: e.target.value})}
+                      placeholder="Enter your email"
+                      required
+                    />
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({...formData, password: e.target.value})}
-                    placeholder="Enter your password"
-                    required
-                  />
-                </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="password">Password</Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={formData.password}
+                      onChange={(e) => setFormData({...formData, password: e.target.value})}
+                      placeholder="Enter your password"
+                      required
+                    />
+                  </div>
 
-                {!isLogin && (
+                  <Button 
+                    type="submit" 
+                    disabled={loading}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    {loading ? (
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    ) : null}
+                    Login
+                  </Button>
+
+                  <p className="text-center text-sm text-gray-600">
+                    Don't have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setIsLogin(false)}
+                      className="text-emerald-600 hover:text-emerald-700 font-medium"
+                    >
+                      Sign up here
+                    </button>
+                  </p>
+                </form>
+              </TabsContent>
+
+              <TabsContent value="register">
+                <form onSubmit={handleAuth} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-email">Email</Label>
+                    <Input
+                      id="reg-email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({...formData, email: e.target.value})}
+                      placeholder="Enter your email"
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-password">Password</Label>
+                    <Input
+                      id="reg-password"
+                      type="password"
+                      value={formData.password}
+                      onChange={(e) => setFormData({...formData, password: e.target.value})}
+                      placeholder="Enter your password"
+                      required
+                    />
+                  </div>
+
                   <div className="space-y-2">
                     <Label htmlFor="referralCode">Referral Code (Optional)</Label>
                     <Input
@@ -478,19 +526,30 @@ function App() {
                       className="font-mono"
                     />
                   </div>
-                )}
 
-                <Button 
-                  type="submit" 
-                  disabled={loading}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700"
-                >
-                  {loading ? (
-                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                  ) : null}
-                  {isLogin ? 'Login' : 'Create Account'}
-                </Button>
-              </form>
+                  <Button 
+                    type="submit" 
+                    disabled={loading}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    {loading ? (
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    ) : null}
+                    Create Account
+                  </Button>
+
+                  <p className="text-center text-sm text-gray-600">
+                    Already have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setIsLogin(true)}
+                      className="text-emerald-600 hover:text-emerald-700 font-medium"
+                    >
+                      Login here
+                    </button>
+                  </p>
+                </form>
+              </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
