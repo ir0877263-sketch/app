@@ -53,6 +53,9 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str
 
+class RechargeRequest(BaseModel):
+    amount: float
+
 class User(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     email: EmailStr
