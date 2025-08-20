@@ -101,8 +101,18 @@ class PaymentTransaction(BaseModel):
     currency: str = "usd"
     session_id: str
     payment_status: str = "pending"  # pending, paid, failed, expired
+    transaction_type: str = "payout"  # payout, recharge
     metadata: Dict[str, str] = {}
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class Recharge(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    amount: float
+    status: str = "pending"  # pending, completed, failed
+    stripe_session_id: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    processed_at: Optional[datetime] = None
 
 class Token(BaseModel):
     access_token: str
